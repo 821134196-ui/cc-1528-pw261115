@@ -1,0 +1,57 @@
+{
+  "name": "write-cycle-rolling",
+  "description": "三服务写依赖环 order→inventory→catalog→order（depends_on 方向：被依赖方先维护）。catalog 属于可临时只读组，其写耦合边（catalog 消费 order 订单事件做销量投影）在 RO 期间暂停，环被打破；order 与 inventory 属于必须始终可写组，任何策略都不得把它们切成只读。另有独立叶子服务 notify 可先行滚动。",
+  "scenario": "cycle",
+  "target_version": "v2",
+  "gate": {
+    "capacity_units": 100.0,
+    "max_projected_util": 0.85
+  },
+  "policies": {
+    "strict": {"allow_readonly_break": false},
+    "degrade": {"allow_readonly_break": true}
+  },
+  "cycle_break": {
+    "prefer_group": "ro_breakable",
+    "max_readonly_minutes": 10,
+    "restore_after_service": true
+  },
+  "services": [
+    {
+      "name": "notify",
+      "group": "always_writable",
+      "depends_on": [],
+      "min_ready": 2,
+      "read_fraction": 1.0,
+      "features_read": ["通知投递状态查询", "消息记录检索"],
+      "features_write": ["短信/推送/邮件发送", "通知模板更新", "退订处理"]
+    },
+    {
+      "name": "order",
+      "group": "always_writable",
+      "depends_on": ["inventory"],
+      "min_ready": 2,
+      "read_fraction": 1.0,
+      "features_read": ["订单查询", "物流跟踪", "订单列表"],
+      "features_write": ["下单", "支付状态变更", "退款与售后"]
+    },
+    {
+      "name": "inventory",
+      "group": "always_writable",
+      "depends_on": ["catalog"],
+      "min_ready": 2,
+      "read_fraction": 1.0,
+      "features_read": ["库存查询", "可售量展示"],
+      "features_write": ["库存预留/扣减", "盘点", "补货入库"]
+    },
+    {
+      "name": "catalog",
+      "group": "ro_breakable",
+      "depends_on": ["order"],
+      "min_ready": 3,
+      "read_fraction": 0.55,
+      "features_read": ["商品浏览", "关键词搜索", "商品详情", "价格展示"],
+      "features_write": ["商品上架/改价", "SKU 与目录编辑", "批量导入", "销量投影写入（消费订单事件）"]
+    }
+  ]
+}

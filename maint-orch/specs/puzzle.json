@@ -1,0 +1,25 @@
+{
+  "name": "greedy-deadlock-fixture",
+  "description": "逐个选最空闲实例的贪心策略会卡死的构造矩阵：5 个实例，两个热实例初始负载 61/58，三个轻实例 30/20/21；阈值 85%。贪心按 20→21→30 放行后，剩余两个热实例互相溢流，所有候选均被容量闸门拒绝。",
+  "scenario": "puzzle",
+  "target_version": "v2",
+  "gate": {
+    "capacity_units": 100.0,
+    "max_projected_util": 0.85
+  },
+  "policies": {
+    "strict": {"allow_readonly_break": false},
+    "degrade": {"allow_readonly_break": true}
+  },
+  "services": [
+    {
+      "name": "catalog",
+      "group": "ro_breakable",
+      "depends_on": [],
+      "min_ready": 2,
+      "read_fraction": 0.55,
+      "features_read": ["商品浏览", "关键词搜索", "商品详情", "价格与库存只读展示"],
+      "features_write": ["商品上架/改价", "SKU 与目录编辑", "批量导入", "销量投影写入"]
+    }
+  ]
+}
